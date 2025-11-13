@@ -2,9 +2,15 @@ import robby
 #import numpy as np
 from utils import *
 import random
+import math
+import os
 POSSIBLE_ACTIONS = ["MoveNorth", "MoveSouth", "MoveEast", "MoveWest", "StayPut", "PickUpCan", "MoveRandom"]
 rw = robby.World(10, 10)
 rw.graphicsOff()
+punishmentVal = -5 #Determined from wall value
+rewardVal=10 #Determined from can value
+globalSteps = 200 #Default value
+
 
 
 def sortByFitness(genomes):
@@ -22,7 +28,13 @@ def randomGenome(length):
     """
 
     """Your Code Here"""
-    raiseNotDefined()
+    numberChoices = 7
+    outputList = []
+    
+    for idx in range(length):
+        outputList.append(random.randint(0, numberChoices-1))
+        
+    return ''.join(str(x) for x in outputList)
 
 
 
@@ -35,7 +47,11 @@ def makePopulation(size, length):
 
 
     """Your Code Here"""
-    raiseNotDefined()
+    outputList = []
+    for idx in range(size):
+        outputList.append(randomGenome(length))
+        
+    return outputList
 
 def fitness(genome, steps=200, init=0.50):
     """
@@ -62,7 +78,34 @@ def fitness(genome, steps=200, init=0.50):
     else:
         raise Exception("invalid initial configuration")
 
-    raiseNotDefined()
+    
+    rw.graphicsOff(message="")
+    cycles2simulate = 25
+
+    for currCycle in range(cycles2simulate):
+        avgRwd = 0
+        reward = 0
+        
+        #Redistribute
+        if type(init) is str:
+            # init is a config file
+            rw.load(init)
+        elif type(init) in [int, float] and 0 <= init <= 1:
+            # init is a can density
+            rw.goto(0, 0)
+            rw.distributeCans(init)
+        
+        for step in range(steps):
+
+            currCode = rw.getPerceptCode()
+            fitnessModifier = rw.performAction(POSSIBLE_ACTIONS[int(genome[currCode])])
+            reward+=fitnessModifier
+            
+        avgRwd+=reward/cycles2simulate
+        
+            
+    return reward
+        
 
 def evaluateFitness(population):
     """
@@ -70,7 +113,17 @@ def evaluateFitness(population):
     :return: a pair of values: the average fitness of the population as a whole and the fitness of the best individual
     in the population.
     """
-    raiseNotDefined()
+    fitList = []
+    mean = lambda x: sum(x)/len(x)
+    
+    tuples = [(fitness(g), g) for g in population]
+    tuples.sort()
+    sortedFitnessValues = [f for (f, g) in tuples]
+    sortedGenomes = [g for (f, g) in tuples]
+    
+    
+        
+    return (mean(sortedFitnessValues),sortedFitnessValues[-1],sortedGenomes)
 
 
 def crossover(genome1, genome2):
@@ -79,7 +132,21 @@ def crossover(genome1, genome2):
     :param genome2:
     :return: two new genomes produced by crossing over the given genomes at a random crossover point.
     """
-    raiseNotDefined()
+    genomeLength = min([len(genome1),len(genome2)]) #Incase there are different lengths
+    crossoverPoint = random.randint(1, genomeLength-2) #We need at least one gene of both
+    
+    output1 = ''
+    output2 = ''
+    
+    #Pre-cross
+    output1+=genome1[0:crossoverPoint]
+    output2+=genome2[0:crossoverPoint]
+    
+    #PostCross
+    output1+=genome2[crossoverPoint:]
+    output2+=genome1[crossoverPoint:]
+
+    return (output1,output2)
 
 
 def mutate(genome, mutationRate):
@@ -88,7 +155,17 @@ def mutate(genome, mutationRate):
     :param mutationRate:
     :return: a new mutated version of the given genome.
     """
-    raiseNotDefined()
+    outputGenome = ''
+    
+    for gene in genome:
+        possible_genes = [0,1,2,3,4,5,6]
+        performMutation = (random.uniform(0, 1) <= mutationRate)
+        if performMutation:
+            possible_genes.pop(int(gene))
+            gene = str(random.choice(possible_genes))
+        outputGenome+=gene
+    
+    return outputGenome
 
 def selectPair(population):
     """
@@ -97,7 +174,26 @@ def selectPair(population):
     :return: two genomes from the given population using fitness-proportionate selection.
     This function should use RankSelection,
     """
-    raiseNotDefined()
+    theseWeights = []
+    idx = [f for f in range(len(population))]
+    
+    return (weightedChoice(population,idx),weightedChoice(population,idx))
+    
+def crossoverPopulation(population, crossoverRate):
+    #Go through and do the crossovers
+    newPopulation=[]
+    for genomeIdx in range(math.ceil(len(population[:])/2)):
+        performCrossover = (random.uniform(0, 1) <= crossoverRate)
+        parent1,parent2 = selectPair(population)
+        if performCrossover:
+           child1,child2 = crossover(parent1,parent2)
+        else:
+            child1 = parent1
+            child2 = parent2
+        newPopulation.append(child1)
+        newPopulation.append(child2)
+        
+    return newPopulation
 
 
 def runGA(populationSize, crossoverRate, mutationRate, logFile=""):
@@ -109,7 +205,40 @@ def runGA(populationSize, crossoverRate, mutationRate, logFile=""):
     crossover rate (pc), and mutation rate (pm) as parameters. The optional logFile parameter is a string specifying
     the name of a te
     """
-    raiseNotDefined()
+    numGenes = 243 #Required for Robby
+    generations = 300
+    population = []
+    writeOutput = logFile != ""
+    if writeOutput:
+        open(logFile, 'w').close()
+    #Generate Population
+    for genome in range(populationSize):
+        population.append(randomGenome(numGenes))
+      
+    print("Population size: ", populationSize)
+    print("Genome length: ", numGenes)
+    for gen in range(generations):
+        avgFit,maxFit,population = evaluateFitness(population) #Sorts population
+        print("Generation "+ str(gen) + ": average fitness: " + str(avgFit) + ", best fitness: " + str(maxFit))
+        
+        if gen%10 == 0:
+            outputStr = str(gen) + " " + str(avgFit) + " " + str(maxFit) + " " + str(population[-1])
+            if writeOutput:
+                with open(logFile,'a') as myLog:
+                    myLog.write(outputStr + '\n')
+                    
+            #mutationRate/=2
+        
+        if maxFit == numGenes*rewardVal:
+            break
+        
+        population = crossoverPopulation(population, crossoverRate)
+        for genomeIdx in range(len(population)):
+            population[genomeIdx] = mutate(population[genomeIdx], mutationRate)
+        
+        
+    if writeOutput:
+        print("Results saved in file " , logFile)
 
 
 def test_FitnessFunction():
@@ -120,4 +249,4 @@ def test_FitnessFunction():
 
 #test_FitnessFunction()
 
-#runGA(100, 1.0, 0.05)
+runGA(1000, 1, 0.005,"bestStrategy.txt")

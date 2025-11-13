@@ -1,6 +1,9 @@
 import GAinspector
 #import numpy as np
 from utils import *
+import random
+import math
+import os
 
 def randomGenome(length):
     """
@@ -8,7 +11,13 @@ def randomGenome(length):
     :return: string, random binary digit
     """
     """Your Code Here"""
-    raiseNotDefined()
+    numberChoices = 2
+    outputList = []
+    
+    for idx in range(length):
+        outputList.append(random.randint(0, numberChoices-1))
+    
+    return ''.join(str(x) for x in outputList)
 
 
 def makePopulation(size, length):
@@ -20,7 +29,12 @@ def makePopulation(size, length):
 
     """Your Code Here"""
 
-    raiseNotDefined()
+    outputList = []
+    for idx in range(size):
+        outputList.append(randomGenome(length))
+        
+    return outputList
+    
 
 
 def fitness(genome):
@@ -28,16 +42,28 @@ def fitness(genome):
     :param genome: 
     :return: the fitness value of a genome
     """
-
-
-    raiseNotDefined()
+    outputFitness = 0
+    f = lambda x: x=='1'
+    
+    for thisVal in genome:
+        outputFitness+= int(f(thisVal))
+        
+    return outputFitness
+    
 
 def evaluateFitness(population):
     """
     :param population: 
     :return: a pair of values: the average fitness of the population as a whole and the fitness of the best individual in the population.
     """
-    raiseNotDefined()
+    fitList = []
+    mean = lambda x: sum(x)/len(x)
+    
+    for thisGenome in population:
+        fitList.append(fitness(thisGenome))
+        
+    return (mean(fitList), max(fitList))
+    
 
 
 
@@ -47,7 +73,23 @@ def crossover(genome1, genome2):
     :param genome2:
     :return: two new genomes produced by crossing over the given genomes at a random crossover point.
     """
-    raiseNotDefined()
+    genomeLength = min([len(genome1),len(genome2)]) #Incase there are different lengths
+    crossoverPoint = random.randint(1, genomeLength-2) #We need at least one gene of both
+    
+    output1 = ''
+    output2 = ''
+    
+    #Pre-cross
+    output1+=genome1[0:crossoverPoint]
+    output2+=genome2[0:crossoverPoint]
+    
+    #PostCross
+    output1+=genome2[crossoverPoint:]
+    output2+=genome1[crossoverPoint:]
+
+    return (output1,output2)
+    
+    
 
 
 def mutate(genome, mutationRate):
@@ -56,7 +98,14 @@ def mutate(genome, mutationRate):
     :param mutationRate:
     :return: a new mutated version of the given genome.
     """
-    raiseNotDefined()
+    outputGenome = ''
+    for gene in genome:
+        performMutation = (random.uniform(0, 1) <= mutationRate)
+        if performMutation:
+            gene = str(int(int(gene)!= 1))
+        outputGenome+=gene
+    
+    return outputGenome
 
 def selectPair(population):
     """
@@ -65,7 +114,28 @@ def selectPair(population):
     :return: two genomes from the given population using fitness-proportionate selection.
     This function should use weightedChoice, which is available in the Utils File, as a helper function.
     """
-    raiseNotDefined()
+    theseWeights = []
+    for genome in population:
+        theseWeights.append(fitness(genome))
+    
+    return (weightedChoice(population,theseWeights),weightedChoice(population,theseWeights))
+    
+def crossoverPopulation(population, crossoverRate):
+    #Go through and do the crossovers
+    newPopulation=[]
+    for genomeIdx in range(math.ceil(len(population[:])/2)):
+        performCrossover = (random.uniform(0, 1) <= crossoverRate)
+        parent1,parent2 = selectPair(population)
+        if performCrossover:
+           child1,child2 = crossover(parent1,parent2)
+        else:
+            child1 = parent1
+            child2 = parent2
+        newPopulation.append(child1)
+        newPopulation.append(child2)
+        
+    return newPopulation
+        
 
 def runGA(populationSize, crossoverRate, mutationRate, logFile=""):
     """
@@ -76,8 +146,47 @@ def runGA(populationSize, crossoverRate, mutationRate, logFile=""):
     crossover rate (pc), and mutation rate (pm) as parameters. The optional logFile parameter is a string specifying
     the name of a te
     """
-    raiseNotDefined()
+    numGenes = 20 #Arbritary
+    generations = 50
+    population = []
+    writeOutput = logFile != ""
+    if writeOutput:
+        open(logFile, 'w').close()
+    #Generate Population
+    for genome in range(populationSize):
+        population.append(randomGenome(numGenes))
+      
+    print("Population size: ", populationSize)
+    print("Genome length: ", numGenes)
+    for gen in range(generations):
+        avgFit,maxFit = evaluateFitness(population)
 
+        print("Generation "+ str(gen) + ": average fitness: " + str(avgFit) + ", best fitness: " + str(maxFit))
+        outputStr = str(gen) + " " + str(avgFit) + " " + str(maxFit)
+        
+        if writeOutput:
+            with open(logFile,'a') as myLog:
+                myLog.write(outputStr + '\n')
+        
+        if maxFit == numGenes:
+            break
+        
+        population = crossoverPopulation(population, crossoverRate)
+        for genomeIdx in range(len(population)):
+            population[genomeIdx] = mutate(population[genomeIdx], mutationRate)
+        
+        
+    if writeOutput:
+        print("Results saved in file " , logFile)
+
+def runExperiment(populationSize, crossoverRate, mutationRate, numTests, logDir=""):
+    try:
+        os.mkdir(logDir)
+    except:
+        pass
+    for test in range(numTests):
+        logFile=logDir + "/run" + str(test) + ".txt"
+        runGA(populationSize, crossoverRate, mutationRate, logFile)
 
 
 
